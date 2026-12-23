@@ -3,16 +3,17 @@ import { eq } from 'drizzle-orm';
 import { config } from '../config';
 import { db } from '../db';
 import { user } from '../db/schema';
+import { createLogger } from '../logger';
 import { auth } from './index';
+
+const log = createLogger('seed');
 
 export async function ensureSeedUser() {
   const email = config.seedUser.email.trim().toLowerCase();
   const password = config.seedUser.password;
 
   if (!email || !password) {
-    console.info(
-      '[seed] skipped: SEED_USER_EMAIL or SEED_USER_PASSWORD is not set',
-    );
+    log.info('skipped: SEED_USER_EMAIL or SEED_USER_PASSWORD is not set');
     return;
   }
 
@@ -23,7 +24,7 @@ export async function ensureSeedUser() {
     .limit(1);
 
   if (existing.length > 0) {
-    console.info(`[seed] user ${email} already exists`);
+    log.info({ email }, 'user already exists');
     return;
   }
 
@@ -39,12 +40,13 @@ export async function ensureSeedUser() {
         },
       },
     });
-    console.info(`[seed] created user ${email}`);
+    log.info({ email, role: config.seedUser.role }, 'created user');
   } catch (error) {
     if (isAPIError(error) && error.status === 400) {
-      console.info(`[seed] user ${email} already exists`);
+      log.info({ email }, 'user already exists');
       return;
     }
+    log.error({ err: error, email }, 'failed to create user');
     throw error;
   }
 }

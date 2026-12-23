@@ -8,5 +8,13 @@ export async function register() {
   }
 
   const { ensureSeedUser } = await import('./lib/auth/ensure-user');
-  await ensureSeedUser();
+  const { createLogger } = await import('./lib/logger');
+  const log = createLogger('instrumentation');
+
+  try {
+    await ensureSeedUser();
+  } catch (error) {
+    log.error({ err: error }, 'failed to ensure seed user');
+    throw error;
+  }
 }
