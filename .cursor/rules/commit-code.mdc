@@ -1,0 +1,45 @@
+---
+description: Load when creating a git commit, writing a commit message, or running git commit. Lint and format first, then follow Conventional Commits.
+alwaysApply: false
+---
+
+# Commit Code
+
+Run this workflow before every `git commit`. Do not commit until lint is clean.
+
+## Pre-commit checks
+
+1. Run `bun run lint`.
+2. If it reports errors, run `bun run format` to auto-fix, then run `bun run lint` again.
+3. If `bun run lint` still fails, stop. Do not commit. Report the remaining errors to the user.
+
+If `bun run format` changed files that belong in the commit, include those files in the same commit.
+
+## Conventional Commits
+
+Write commit messages in English using this structure:
+
+```
+<type>[optional scope]: <description>
+
+[optional body]
+
+[optional footer(s)]
+```
+
+- `fix`: patches a bug (PATCH)
+- `feat`: adds a feature (MINOR)
+- Other allowed types include `build`, `chore`, `ci`, `docs`, `style`, `refactor`, `perf`, and `test`
+- A scope may add context, for example `feat(parser): add ability to parse arrays`
+- Breaking API changes correlate with MAJOR: append `!` after the type/scope, and/or add a `BREAKING CHANGE:` footer
+- Other footers may follow git trailer format
+
+Examples:
+
+```
+feat(auth): add session refresh
+fix(db): handle missing migration rows
+feat(api)!: remove deprecated v1 endpoints
+
+BREAKING CHANGE: /v1 routes are no longer served
+```
