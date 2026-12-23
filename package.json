@@ -11,9 +11,12 @@
     "docker:up": "docker compose up -d",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:seed": "bun scripts/ensure-user.ts",
+    "auth:generate": "bun x auth generate --output lib/db/schema/auth-schema.ts"
   },
   "dependencies": {
+    "better-auth": "^1.7.31",
     "drizzle-orm": "^1.0.0-rc.6",
     "next": "16.5.3",
     "react": "19.3.1",
