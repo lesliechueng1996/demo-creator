@@ -6,8 +6,8 @@ Product behavior lives in [functional-spec.md](../functional-spec.md). Architect
 
 | Order | Story | Phase |
 | --- | --- | --- |
-| 01 | [Core schema](./01-core-schema.md) | P0 |
-| 02 | [RustFS and S3 storage](./02-rustfs-storage.md) | P0 |
+| 01 | [Core schema](./01-core-schema-done.md) | P0 |
+| 02 | [RustFS and S3 storage](./02-rustfs-storage-done.md) | P0 |
 | 03 | [API auth and private assets](./03-api-auth-and-private-assets.md) | P0 |
 | 04 | [Library folders](./04-library-folders.md) | P0 |
 | 05 | [Library decks](./05-library-decks.md) | P0 |
