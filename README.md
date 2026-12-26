@@ -4,25 +4,10 @@ Signed-in workspace that turns a brief into an image-based slide deck.
 
 ## Local setup
 
-1. Copy the required environment variables into `.env`. Use non-default RustFS credentials. The access key must not contain `/`.
+1. Copy `.env.example` to `.env` and replace the placeholder secrets. Use non-default RustFS credentials. The access key must not contain `/`.
 
 ```bash
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/demo_creator
-
-BETTER_AUTH_SECRET=replace-with-a-long-random-string
-BETTER_AUTH_URL=http://localhost:3000
-
-SEED_USER_EMAIL=admin@example.com
-SEED_USER_PASSWORD=replace-with-a-local-password
-SEED_USER_NAME=Admin
-SEED_USER_ROLE=admin
-
-S3_ENDPOINT=http://localhost:9000
-S3_REGION=us-east-1
-S3_BUCKET=demo-creator
-S3_ACCESS_KEY_ID=replace-with-a-local-access-key
-S3_SECRET_ACCESS_KEY=replace-with-a-local-secret-key
-S3_FORCE_PATH_STYLE=true
+cp .env.example .env
 ```
 
 Compose reads `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` from `.env` and starts RustFS with those values. Do not leave the public RustFS defaults `rustfsadmin` / `rustfsadmin`.
