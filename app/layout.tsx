@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono, Inter } from 'next/font/google';
+import { Suspense } from 'react';
 import './globals.css';
 import { FlashToast } from '@/app/_components/flash-toast';
 import { GlassToaster } from '@/components/liquid-glass/glass-toast';
@@ -38,7 +39,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     >
       <body className="min-h-full flex flex-col">
         <TooltipProvider>{children}</TooltipProvider>
-        <FlashToast />
+        <Suspense fallback={null}>
+          <FlashToast />
+        </Suspense>
         <GlassToaster
           title="通知"
           aria-label="通知"
