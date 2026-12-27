@@ -6,6 +6,9 @@
       "name": "demo-creator",
       "dependencies": {
         "@base-ui/react": "^1.10.0",
+        "@dnd-kit/dom": "^0.5.4",
+        "@dnd-kit/helpers": "^0.5.4",
+        "@dnd-kit/react": "^0.5.4",
         "@ui-sdk/core": "0.1.0-beta.14",
         "@ui-sdk/react": "0.1.0-beta.14",
         "better-auth": "^1.7.31",
@@ -138,6 +141,20 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.4.2", "", { "os": "win32", "cpu": "arm64" }, "sha512-k2uqwLYrNNxnaoiW3RJxoMGnbKda8FuCmtYG3cOtVljs3CzWxaTR+AoXwKGHscC9thax9R4kOrtWqWN0+KdPTw=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.4.2", "", { "os": "win32", "cpu": "x64" }, "sha512-9ma7C4g8Sq3cBlRJD2yrsHXB1mnnEBdpy7PhvFrylQWQb4PoyCmPucdX7frvsSBQuFtIiKCrolPl/8tCZrKvgQ=="],
+
+    "@dnd-kit/abstract": ["@dnd-kit/abstract@0.5.4", "", { "dependencies": { "@dnd-kit/geometry": "^0.5.4", "@dnd-kit/state": "^0.5.4", "tslib": "^2.6.2" } }, "sha512-5lrYqX/AI86jI2xoSdWET2fmGNkOpS7h59fRNSE8QxL4r1b0dFHkDpvgOZSY1hz66haBJHr/2QClWcGhdy8euA=="],
+
+    "@dnd-kit/collision": ["@dnd-kit/collision@0.5.4", "", { "dependencies": { "@dnd-kit/abstract": "^0.5.4", "@dnd-kit/geometry": "^0.5.4", "tslib": "^2.6.2" } }, "sha512-NTMdGhB80JYwqztebIOm1O6Yq1s2JPzK5dxFJDxh+A8Y4etgS4jFM5TUhW2m0bKCqwHdio6+143ngJ426fd++w=="],
+
+    "@dnd-kit/dom": ["@dnd-kit/dom@0.5.4", "", { "dependencies": { "@dnd-kit/abstract": "^0.5.4", "@dnd-kit/collision": "^0.5.4", "@dnd-kit/geometry": "^0.5.4", "@dnd-kit/state": "^0.5.4", "tslib": "^2.6.2" } }, "sha512-bfEh8xIj205oI3ZOvBw2/v4ufJOr77dFLI3GbDZ4ldJLPVefmxQnCy4jiNmzFJr6Q7rYy7eLdls5L6Aub6VKPg=="],
+
+    "@dnd-kit/geometry": ["@dnd-kit/geometry@0.5.4", "", { "dependencies": { "@dnd-kit/state": "^0.5.4", "tslib": "^2.6.2" } }, "sha512-nGRKETydN5FdbgEDakMf0SpVf79bb5zECR/iLXd7D0D9kdJPs7rUe/XLqn6I8J1j3YneZkV2P9bhtQH6Ny+FZw=="],
+
+    "@dnd-kit/helpers": ["@dnd-kit/helpers@0.5.4", "", { "dependencies": { "@dnd-kit/abstract": "^0.5.4", "tslib": "^2.6.2" } }, "sha512-0HSM7sb+rC5WQfNeob7i/p4KUguLV8hP2NHmP7/FI6BdJ4N4GUkiGP8BtMMFznAXnMyPmuSYXV33NMtLi01UEw=="],
+
+    "@dnd-kit/react": ["@dnd-kit/react@0.5.4", "", { "dependencies": { "@dnd-kit/abstract": "^0.5.4", "@dnd-kit/dom": "^0.5.4", "@dnd-kit/state": "^0.5.4", "tslib": "^2.6.2" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" } }, "sha512-0HtjmqZ7EHJTgO2658/+SXuaB+2eXHmD03g6MOcsSAEuXFpXfRD4kQRLcZDpd0b3bXYU2OZmuGCeeKglY95egg=="],
+
+    "@dnd-kit/state": ["@dnd-kit/state@0.5.4", "", { "dependencies": { "@preact/signals-core": "^1.10.0", "tslib": "^2.6.2" } }, "sha512-nf8A6NnJIj1rYnnpkkGIeRL2bZrXUE7qmqavUIjJekw7W2f1xc1ikKzzwppDD4CtEyPP76Z4RxEq9QgGfFMliA=="],
 
     "@dotenvx/dotenvx": ["@dotenvx/dotenvx@1.75.1", "", { "dependencies": { "@dotenvx/primitives": "^0.8.0", "commander": "^11.1.0", "conf": "^10.2.0", "dotenv": "^17.2.1", "enquirer": "^2.4.1", "env-paths": "^2.2.1", "execa": "^5.1.1", "fdir": "^6.2.0", "ignore": "^5.3.0", "object-treeify": "1.1.33", "open": "^8.4.2", "picomatch": "^4.0.4", "systeminformation": "^5.22.11", "undici": "^7.11.0", "which": "^4.0.0", "yocto-spinner": "^1.1.0" }, "bin": { "dotenvx": "src/cli/dotenvx.js" } }, "sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ=="],
 
@@ -278,6 +295,8 @@
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 
     "@pinojs/redact": ["@pinojs/redact@0.4.0", "", {}, "sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg=="],
+
+    "@preact/signals-core": ["@preact/signals-core@1.15.0", "", {}, "sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg=="],
 
     "@sec-ant/readable-stream": ["@sec-ant/readable-stream@0.4.1", "", {}, "sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg=="],
 

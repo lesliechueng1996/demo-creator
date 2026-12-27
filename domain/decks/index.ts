@@ -1,7 +1,11 @@
 import 'server-only';
 
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { requireOwnedDeck, requireOwnedFolder } from '@/lib/access';
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  requireOwnedDeck,
+  requireOwnedFolder,
+  requireOwnedSlide,
+} from '@/lib/access';
 import { db } from '@/lib/db';
 import {
   asset,
@@ -12,6 +16,7 @@ import {
   slideVersion,
   storageCleanup,
 } from '@/lib/db/schema';
+import { BadRequestException, NotFoundException } from '@/lib/http/errors';
 import { createLogger } from '@/lib/logger';
 import { deleteObject } from '@/lib/storage';
 import {
@@ -19,16 +24,23 @@ import {
   deckIdSchema,
   deckSystemPromptSchema,
   parseWithSchema,
+  reorderSlideIdsSchema,
+  slideHiddenSchema,
+  slideIdSchema,
+  slideLockedSchema,
   updateDeckInputSchema,
 } from './schema';
 import type {
+  AddSlideResult,
   CreateDeckInput,
   DeckDto,
   DeckEditorDto,
   DeckListItemDto,
+  DeleteSlideResult,
   EditorSlideDto,
   UpdateDeckInput,
 } from './types';
+import { MAX_DECK_SLIDES, MIN_DECK_SLIDES } from './types';
 
 const log = createLogger('decks');
 
@@ -122,6 +134,74 @@ async function recordLeftoverKey(userId: string, objectKey: string) {
       { err: error, objectKey },
       'failed to record leftover object key',
     );
+  }
+}
+
+async function deleteStoredObjects(
+  userId: string,
+  objectKeys: string[],
+  context: { deckId: string; slideId?: string },
+) {
+  for (const objectKey of objectKeys) {
+    try {
+      await deleteObject(objectKey);
+    } catch (error) {
+      log.error(
+        { err: error, objectKey, ...context },
+        'failed to delete stored object',
+      );
+      await recordLeftoverKey(userId, objectKey);
+    }
+  }
+}
+
+async function requireDeckSlide(
+  userId: string,
+  deckId: string,
+  slideId: string,
+) {
+  const ownedDeckId = parseWithSchema(deckIdSchema, deckId);
+  const ownedSlideId = parseWithSchema(slideIdSchema, slideId);
+  await requireOwnedDeck(userId, ownedDeckId);
+  const row = await requireOwnedSlide(userId, ownedSlideId);
+
+  if (row.deckId !== ownedDeckId) {
+    throw new NotFoundException();
+  }
+
+  return { deckId: ownedDeckId, slide: row };
+}
+
+async function listDeckSlides(deckId: string) {
+  return db
+    .select()
+    .from(slide)
+    .where(eq(slide.deckId, deckId))
+    .orderBy(asc(slide.order), asc(slide.createdAt));
+}
+
+async function touchDeck(deckId: string, userId: string) {
+  await db
+    .update(deck)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(deck.id, deckId), eq(deck.userId, userId)));
+}
+
+async function renumberDeckSlides(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  deckId: string,
+) {
+  const rows = await tx
+    .select({ id: slide.id })
+    .from(slide)
+    .where(eq(slide.deckId, deckId))
+    .orderBy(asc(slide.order), asc(slide.createdAt));
+
+  for (const [index, row] of rows.entries()) {
+    await tx
+      .update(slide)
+      .set({ order: index + 1 })
+      .where(eq(slide.id, row.id));
   }
 }
 
@@ -430,15 +510,215 @@ export async function deleteUserDeck(userId: string, deckId: string) {
       .where(and(eq(deck.id, ownedDeckId), eq(deck.userId, userId)));
   });
 
-  for (const objectKey of objectKeys) {
-    try {
-      await deleteObject(objectKey);
-    } catch (error) {
-      log.error(
-        { err: error, objectKey, deckId: ownedDeckId },
-        'failed to delete deck object',
-      );
-      await recordLeftoverKey(userId, objectKey);
-    }
+  await deleteStoredObjects(userId, objectKeys, { deckId: ownedDeckId });
+}
+
+export async function addUserSlide(
+  userId: string,
+  deckId: string,
+  afterSlideId: string,
+): Promise<AddSlideResult> {
+  const { deckId: ownedDeckId, slide: afterSlide } = await requireDeckSlide(
+    userId,
+    deckId,
+    afterSlideId,
+  );
+  const existing = await listDeckSlides(ownedDeckId);
+
+  if (existing.length >= MAX_DECK_SLIDES) {
+    throw new BadRequestException('演示文稿最多 30 页。');
   }
+
+  const slideId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  const nextOrder = afterSlide.order + 1;
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(slide)
+      .set({ order: sql`${slide.order} + 1` })
+      .where(
+        and(eq(slide.deckId, ownedDeckId), gt(slide.order, afterSlide.order)),
+      );
+
+    await tx.insert(slide).values({
+      id: slideId,
+      deckId: ownedDeckId,
+      order: nextOrder,
+      outline: STARTER_OUTLINE,
+    });
+
+    await tx.insert(slideVersion).values({
+      id: versionId,
+      slideId,
+      version: 1,
+      source: 'placeholder',
+    });
+
+    await tx
+      .update(slide)
+      .set({ currentVersionId: versionId })
+      .where(eq(slide.id, slideId));
+
+    await tx
+      .update(deck)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(deck.id, ownedDeckId), eq(deck.userId, userId)));
+  });
+
+  return { slideId };
+}
+
+export async function deleteUserSlide(
+  userId: string,
+  deckId: string,
+  slideId: string,
+): Promise<DeleteSlideResult> {
+  const { deckId: ownedDeckId, slide: currentSlide } = await requireDeckSlide(
+    userId,
+    deckId,
+    slideId,
+  );
+  const existing = await listDeckSlides(ownedDeckId);
+
+  if (existing.length <= MIN_DECK_SLIDES) {
+    throw new BadRequestException('至少保留一张幻灯片。');
+  }
+
+  const versions = await db
+    .select({
+      id: slideVersion.id,
+      contentKey: slideVersion.contentKey,
+      composedKey: slideVersion.composedKey,
+      thumbnailKey: slideVersion.thumbnailKey,
+    })
+    .from(slideVersion)
+    .where(eq(slideVersion.slideId, currentSlide.id));
+  const versionIds = versions.map((row) => row.id);
+
+  const assets =
+    versionIds.length === 0
+      ? []
+      : await db
+          .select({ objectKey: asset.objectKey })
+          .from(asset)
+          .where(
+            and(
+              eq(asset.userId, userId),
+              inArray(asset.slideVersionId, versionIds),
+            ),
+          );
+
+  const objectKeys = collectObjectKeys(assets, versions);
+  const currentIndex = existing.findIndex((row) => row.id === currentSlide.id);
+  const remaining = existing.filter((row) => row.id !== currentSlide.id);
+  const nextSlide = remaining[currentIndex] ?? remaining[currentIndex - 1];
+
+  if (!nextSlide) {
+    throw new BadRequestException('至少保留一张幻灯片。');
+  }
+
+  await db.transaction(async (tx) => {
+    if (versionIds.length > 0) {
+      await tx
+        .delete(asset)
+        .where(
+          and(
+            eq(asset.userId, userId),
+            inArray(asset.slideVersionId, versionIds),
+          ),
+        );
+      await tx.delete(slideVersion).where(inArray(slideVersion.id, versionIds));
+    }
+
+    await tx.delete(slide).where(eq(slide.id, currentSlide.id));
+    await renumberDeckSlides(tx, ownedDeckId);
+    await tx
+      .update(deck)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(deck.id, ownedDeckId), eq(deck.userId, userId)));
+  });
+
+  await deleteStoredObjects(userId, objectKeys, {
+    deckId: ownedDeckId,
+    slideId: currentSlide.id,
+  });
+
+  return { nextSlideId: nextSlide.id };
+}
+
+export async function reorderUserSlides(
+  userId: string,
+  deckId: string,
+  slideIds: string[],
+) {
+  const ownedDeckId = parseWithSchema(deckIdSchema, deckId);
+  const parsedIds = parseWithSchema(reorderSlideIdsSchema, slideIds);
+  await requireOwnedDeck(userId, ownedDeckId);
+
+  const existing = await listDeckSlides(ownedDeckId);
+  const existingIds = new Set(existing.map((row) => row.id));
+  const uniqueIds = new Set(parsedIds);
+
+  if (
+    parsedIds.length !== existing.length ||
+    uniqueIds.size !== parsedIds.length ||
+    parsedIds.some((id) => !existingIds.has(id))
+  ) {
+    throw new BadRequestException('幻灯片顺序无效。');
+  }
+
+  await db.transaction(async (tx) => {
+    for (const [index, id] of parsedIds.entries()) {
+      await tx
+        .update(slide)
+        .set({ order: index + 1 })
+        .where(and(eq(slide.id, id), eq(slide.deckId, ownedDeckId)));
+    }
+
+    await tx
+      .update(deck)
+      .set({ updatedAt: new Date() })
+      .where(and(eq(deck.id, ownedDeckId), eq(deck.userId, userId)));
+  });
+}
+
+export async function setUserSlideLocked(
+  userId: string,
+  deckId: string,
+  slideId: string,
+  locked: boolean,
+) {
+  const { deckId: ownedDeckId, slide: currentSlide } = await requireDeckSlide(
+    userId,
+    deckId,
+    slideId,
+  );
+  const parsedLocked = parseWithSchema(slideLockedSchema, locked);
+
+  await db
+    .update(slide)
+    .set({ locked: parsedLocked })
+    .where(eq(slide.id, currentSlide.id));
+  await touchDeck(ownedDeckId, userId);
+}
+
+export async function setUserSlideHidden(
+  userId: string,
+  deckId: string,
+  slideId: string,
+  hidden: boolean,
+) {
+  const { deckId: ownedDeckId, slide: currentSlide } = await requireDeckSlide(
+    userId,
+    deckId,
+    slideId,
+  );
+  const parsedHidden = parseWithSchema(slideHiddenSchema, hidden);
+
+  await db
+    .update(slide)
+    .set({ hidden: parsedHidden })
+    .where(eq(slide.id, currentSlide.id));
+  await touchDeck(ownedDeckId, userId);
 }

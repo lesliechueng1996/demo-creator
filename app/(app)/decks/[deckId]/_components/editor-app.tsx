@@ -10,12 +10,20 @@ import type {
   EditorPanelState,
   EditorSlideDto,
 } from '@/domain/decks/types';
+import {
+  addSlideAction,
+  deleteSlideAction,
+  reorderSlidesAction,
+  setSlideHiddenAction,
+  setSlideLockedAction,
+} from '../_actions/slides';
 import { saveDeckSystemPromptAction } from '../_actions/system-prompt';
 import { EditorHeader, type EditorSaveState } from './editor-header';
 import { EditorMenu } from './editor-menu';
 import { EditorSidePanel } from './editor-side-panel';
 import { EditorStage } from './editor-stage';
 import { EditorThumbnails } from './editor-thumbnails';
+import { SlideDeleteDialog } from './slide-delete-dialog';
 
 type EditorAppProps = {
   deck: DeckDto;
@@ -37,6 +45,9 @@ export function EditorApp({
   const router = useRouter();
   const [saveState, setSaveState] = useState<EditorSaveState>('saved');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const selectedSlide =
     slides.find((slide) => slide.id === selectedSlideId) ?? slides[0] ?? null;
@@ -78,6 +89,15 @@ export function EditorApp({
     }
   }
 
+  async function runSlideAction(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+  ) {
+    setPending(true);
+    const saved = await runSave(action);
+    setPending(false);
+    return saved;
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <EditorHeader
@@ -99,16 +119,78 @@ export function EditorApp({
         <EditorMenu
           folderId={deck.folderId}
           menu={menu}
+          slide={selectedSlide}
+          slideCount={slides.length}
+          pending={pending}
           onToggleMenu={() =>
             replaceEditorState({
               menu: menu === 'collapsed' ? 'expanded' : 'collapsed',
             })
           }
+          onAddSlide={() => {
+            if (!selectedSlide) {
+              return;
+            }
+
+            void runSlideAction(async () => {
+              const result = await addSlideAction(deck.id, selectedSlide.id);
+              if (result.ok) {
+                replaceEditorState({ slideId: result.data.slideId });
+                return { ok: true };
+              }
+
+              return { ok: false, error: result.error };
+            });
+          }}
+          onDeleteSlide={() => {
+            setDeleteError(null);
+            setDeleteOpen(true);
+          }}
+          onToggleLock={() => {
+            if (!selectedSlide) {
+              return;
+            }
+
+            void runSlideAction(async () => {
+              const result = await setSlideLockedAction(
+                deck.id,
+                selectedSlide.id,
+                !selectedSlide.locked,
+              );
+              return result.ok
+                ? { ok: true }
+                : { ok: false, error: result.error };
+            });
+          }}
+          onToggleHide={() => {
+            if (!selectedSlide) {
+              return;
+            }
+
+            void runSlideAction(async () => {
+              const result = await setSlideHiddenAction(
+                deck.id,
+                selectedSlide.id,
+                !selectedSlide.hidden,
+              );
+              return result.ok
+                ? { ok: true }
+                : { ok: false, error: result.error };
+            });
+          }}
         />
         <EditorThumbnails
           slides={slides}
           selectedSlideId={selectedSlide?.id ?? null}
           onSelectSlide={(slideId) => replaceEditorState({ slideId })}
+          onReorderSlides={(slideIds) =>
+            runSlideAction(async () => {
+              const result = await reorderSlidesAction(deck.id, slideIds);
+              return result.ok
+                ? { ok: true }
+                : { ok: false, error: result.error };
+            })
+          }
         />
         <EditorStage
           slide={selectedSlide}
@@ -134,6 +216,51 @@ export function EditorApp({
           }
         />
       </div>
+      <SlideDeleteDialog
+        open={deleteOpen}
+        slideOrder={selectedSlide?.order ?? null}
+        pending={pending}
+        error={deleteError}
+        onOpenChange={(open) => {
+          setDeleteOpen(open);
+          if (!open) {
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={() => {
+          if (!selectedSlide) {
+            return;
+          }
+
+          void (async () => {
+            setPending(true);
+            setSaveState('saving');
+            setSaveError(null);
+            setDeleteError(null);
+
+            try {
+              const result = await deleteSlideAction(deck.id, selectedSlide.id);
+              if (!result.ok) {
+                setPending(false);
+                setSaveState('error');
+                setSaveError(result.error);
+                setDeleteError(result.error);
+                return;
+              }
+
+              setDeleteOpen(false);
+              setSaveState('saved');
+              setPending(false);
+              replaceEditorState({ slideId: result.data.nextSlideId });
+            } catch {
+              setPending(false);
+              setSaveState('error');
+              setSaveError('保存失败');
+              setDeleteError('保存失败');
+            }
+          })();
+        }}
+      />
     </div>
   );
 }

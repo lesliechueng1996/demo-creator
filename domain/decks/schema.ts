@@ -21,6 +21,18 @@ export const deckIdSchema = z
   .string({ error: '找不到这个演示文稿。' })
   .min(1, '找不到这个演示文稿。');
 
+export const slideIdSchema = z
+  .string({ error: '找不到这张幻灯片。' })
+  .min(1, '找不到这张幻灯片。');
+
+export const slideLockedSchema = z.boolean({ error: '锁定状态无效。' });
+
+export const slideHiddenSchema = z.boolean({ error: '隐藏状态无效。' });
+
+export const reorderSlideIdsSchema = z
+  .array(slideIdSchema, { error: '幻灯片顺序无效。' })
+  .min(1, '幻灯片顺序无效。');
+
 export const deckSystemPromptSchema = z
   .string({ error: '系统提示词无效。' })
   .trim()

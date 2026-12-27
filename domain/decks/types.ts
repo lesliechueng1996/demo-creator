@@ -18,6 +18,9 @@ export type DeckListItemDto = {
   coverAssetId: string | null;
 };
 
+export const MIN_DECK_SLIDES = 1;
+export const MAX_DECK_SLIDES = 30;
+
 export type EditorSlideDto = {
   id: string;
   order: number;
@@ -25,6 +28,14 @@ export type EditorSlideDto = {
   hidden: boolean;
   imageAssetId: string | null;
   thumbnailAssetId: string | null;
+};
+
+export type AddSlideResult = {
+  slideId: string;
+};
+
+export type DeleteSlideResult = {
+  nextSlideId: string;
 };
 
 export type DeckEditorDto = {

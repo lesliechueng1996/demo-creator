@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  EyeIcon,
   EyeOffIcon,
   LibraryIcon,
   LockIcon,
+  LockOpenIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PlusIcon,
@@ -16,25 +18,65 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import type { EditorMenuState } from '@/domain/decks/types';
+import type { EditorMenuState, EditorSlideDto } from '@/domain/decks/types';
+import { MAX_DECK_SLIDES, MIN_DECK_SLIDES } from '@/domain/decks/types';
 import { folderHref } from '@/domain/folders/tree';
 import { cn } from '@/lib/utils';
 
 type EditorMenuProps = {
   folderId: string | null;
   menu: EditorMenuState;
+  slide: EditorSlideDto | null;
+  slideCount: number;
+  pending: boolean;
   onToggleMenu: () => void;
+  onAddSlide: () => void;
+  onDeleteSlide: () => void;
+  onToggleLock: () => void;
+  onToggleHide: () => void;
 };
 
-const SLIDE_ACTIONS = [
-  { label: '添加幻灯片', icon: PlusIcon },
-  { label: '删除幻灯片', icon: Trash2Icon },
-  { label: '锁定幻灯片', icon: LockIcon },
-  { label: '隐藏幻灯片', icon: EyeOffIcon },
-] as const;
-
-export function EditorMenu({ folderId, menu, onToggleMenu }: EditorMenuProps) {
+export function EditorMenu({
+  folderId,
+  menu,
+  slide,
+  slideCount,
+  pending,
+  onToggleMenu,
+  onAddSlide,
+  onDeleteSlide,
+  onToggleLock,
+  onToggleHide,
+}: EditorMenuProps) {
   const collapsed = menu === 'collapsed';
+  const locked = Boolean(slide?.locked);
+  const hidden = Boolean(slide?.hidden);
+  const slideActions = [
+    {
+      label: '添加幻灯片',
+      icon: PlusIcon,
+      disabled: pending || slideCount >= MAX_DECK_SLIDES,
+      onClick: onAddSlide,
+    },
+    {
+      label: '删除幻灯片',
+      icon: Trash2Icon,
+      disabled: pending || !slide || slideCount <= MIN_DECK_SLIDES,
+      onClick: onDeleteSlide,
+    },
+    {
+      label: locked ? '解锁幻灯片' : '锁定幻灯片',
+      icon: locked ? LockOpenIcon : LockIcon,
+      disabled: pending || !slide,
+      onClick: onToggleLock,
+    },
+    {
+      label: hidden ? '显示幻灯片' : '隐藏幻灯片',
+      icon: hidden ? EyeIcon : EyeOffIcon,
+      disabled: pending || !slide,
+      onClick: onToggleHide,
+    },
+  ];
 
   return (
     <aside
@@ -97,7 +139,7 @@ export function EditorMenu({ folderId, menu, onToggleMenu }: EditorMenuProps) {
             幻灯片
           </p>
         )}
-        {SLIDE_ACTIONS.map((action) => {
+        {slideActions.map((action) => {
           const Icon = action.icon;
           return (
             <Tooltip key={action.label}>
@@ -112,8 +154,9 @@ export function EditorMenu({ folderId, menu, onToggleMenu }: EditorMenuProps) {
                         ? undefined
                         : 'max-lg:size-8 max-lg:px-0 lg:justify-start'
                     }
-                    disabled
+                    disabled={action.disabled}
                     aria-label={action.label}
+                    onClick={action.onClick}
                   />
                 }
               >

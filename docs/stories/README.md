@@ -13,7 +13,7 @@ Product behavior lives in [functional-spec.md](../functional-spec.md). Architect
 | 05 | [App data flow](./05-app-data-flow-done.md) | P0 |
 | 06 | [Library decks](./06-library-decks-done.md) | P0 |
 | 07 | [Editor shell](./07-editor-shell-done.md) | P0 |
-| 08 | [Slide operations](./08-slide-operations.md) | P0 |
+| 08 | [Slide operations](./08-slide-operations-done.md) | P0 |
 | 09 | [Online preview](./09-online-preview.md) | P0 |
 | 10 | [Background jobs](./10-background-jobs.md) | P1 |
 | 11 | [Outline from a fuzzy brief](./11-outline-from-brief.md) | P1 |
