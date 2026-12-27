@@ -41,10 +41,10 @@ Create these tables:
 
 Leave these tables to the stories that introduce them:
 
-- `job` — story 09
-- `chat_message` — story 14
-- `research_source` — story 16
-- `template` — story 18
+- `job` — story 10
+- `chat_message` — story 15
+- `research_source` — story 17
+- `template` — story 19
 
 ### Constraint rule
 
@@ -71,7 +71,7 @@ Application code owns every relationship check:
 - Timestamps follow the existing auth tables: `created_at`, and `updated_at` where the row is edited.
 - Canvas is stored as `canvas_width` and `canvas_height`, defaulting to `1920` and `1080`.
 - Deck status is `drafting` or `ready`. A confirmed outline that has not finished generating stays `drafting`.
-- `deck.brief` is optional in this story. Spec section 16 does not list it. Story 10 needs the original brief to survive a failed outline job; that story can add the column, or store the brief on the outline job / chat thread.
+- `deck.brief` is optional in this story. Spec section 16 does not list it. Story 11 needs the original brief to survive a failed outline job; that story can add the column, or store the brief on the outline job / chat thread.
 
 ### `folder`
 
@@ -93,7 +93,7 @@ Indexes: `(user_id)`, `(user_id, parent_id)`.
 | `user_id` | owner id, no FK |
 | `folder_id` | nullable folder id, no FK; null means library root |
 | `title` | required |
-| `template_id` | nullable text, no FK; template table arrives in story 18 |
+| `template_id` | nullable text, no FK; template table arrives in story 19 |
 | `canvas_width` / `canvas_height` | default 1920 / 1080 |
 | `system_prompt` | text, default `''` |
 | `status` | `drafting` \| `ready`, default `drafting` |
@@ -116,7 +116,7 @@ Indexes: `(user_id, updated_at)`, `(folder_id)`.
 | `current_version_id` | nullable version id, no FK |
 | `created_at` / `updated_at` | timestamps |
 
-Index: `(deck_id, order)`. Do not unique `(deck_id, order)` yet, so story 07 can reorder without a temporary numbering pass.
+Index: `(deck_id, order)`. Do not unique `(deck_id, order)` yet, so story 08 can reorder without a temporary numbering pass.
 
 `slide.outline` is the per-slide content plan, not the rendered image. The outline panel edits this JSON. Image generation reads it when writing the slide prompt. Editing the outline does not rewrite `slide_version`.
 
@@ -203,7 +203,7 @@ Indexes: `(user_id)`, `(deck_id)`, `(slide_version_id)`.
 
 ### `command`
 
-Story 23 stores undo history here, so the row shape is frozen now.
+Story 24 stores undo history here, so the row shape is frozen now.
 
 | Column | Notes |
 | --- | --- |
@@ -263,6 +263,6 @@ Image commands fill `affected_version_ids` with the old and new version ids. Und
 ### Risks
 
 - Application code must enforce every relationship the database no longer checks. Later API stories need shared helpers for ownership and existence, and deletes must run in transactions.
-- Placeholder versions need nullable image keys, or story 05 cannot insert a starter slide.
-- `(deck_id, order)` uniqueness would complicate thumbnail drag-reorder in story 07.
-- Command payloads stay jsonb, with TypeScript types beside the schema. Story 23 may extend them only in a compatible way.
+- Placeholder versions need nullable image keys, or story 06 cannot insert a starter slide.
+- `(deck_id, order)` uniqueness would complicate thumbnail drag-reorder in story 08.
+- Command payloads stay jsonb, with TypeScript types beside the schema. Story 24 may extend them only in a compatible way.

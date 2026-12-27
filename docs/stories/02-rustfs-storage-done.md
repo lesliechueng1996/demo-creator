@@ -38,8 +38,8 @@ Do:
 Leave to later stories:
 
 - Session checks and private image routes — story 03
-- Deck object cleanup — story 05
-- Placeholder and generated object keys — stories 05 and 12
+- Deck object cleanup — story 06
+- Placeholder and generated object keys — stories 06 and 13
 - Presigned GET — story 03, if that story chooses redirect over streaming
 
 ### Storage client
