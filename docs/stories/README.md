@@ -9,8 +9,8 @@ Product behavior lives in [functional-spec.md](../functional-spec.md). Architect
 | 01 | [Core schema](./01-core-schema-done.md) | P0 |
 | 02 | [RustFS and S3 storage](./02-rustfs-storage-done.md) | P0 |
 | 03 | [API auth and private assets](./03-api-auth-and-private-assets-done.md) | P0 |
-| 04 | [Library folders](./04-library-folders.md) | P0 |
-| 05 | [App data flow](./05-app-data-flow.md) | P0 |
+| 04 | [Library folders](./04-library-folders-done.md) | P0 |
+| 05 | [App data flow](./05-app-data-flow-done.md) | P0 |
 | 06 | [Library decks](./06-library-decks.md) | P0 |
 | 07 | [Editor shell](./07-editor-shell.md) | P0 |
 | 08 | [Slide operations](./08-slide-operations.md) | P0 |
