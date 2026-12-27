@@ -372,3 +372,22 @@ export const command = pgTable(
     index('command_deckId_seq_idx').on(table.deckId, table.seq),
   ],
 );
+
+/** RustFS 删除失败后留下的对象键，供后续清理任务重试 */
+export const storageCleanup = pgTable(
+  'storage_cleanup',
+  {
+    /** 清理记录主键 */
+    id: text('id').primaryKey(),
+    /** 所属用户 id，由应用层校验，数据库不加外键 */
+    userId: text('user_id').notNull(),
+    /** 未能从对象存储删除的对象键 */
+    objectKey: text('object_key').notNull(),
+    /** 记录时间 */
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    unique('storage_cleanup_objectKey_uidx').on(table.objectKey),
+    index('storage_cleanup_userId_idx').on(table.userId),
+  ],
+);

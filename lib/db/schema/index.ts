@@ -7,6 +7,7 @@ import {
   folder,
   slide,
   slideVersion,
+  storageCleanup,
 } from './workspace-schema';
 
 export * from './auth-schema';
@@ -24,6 +25,7 @@ export const relations = defineRelations(
     slideVersion,
     asset,
     command,
+    storageCleanup,
   },
   (r) => ({
     user: {
@@ -46,6 +48,10 @@ export const relations = defineRelations(
       assets: r.many.asset({
         from: r.user.id,
         to: r.asset.userId,
+      }),
+      storageCleanups: r.many.storageCleanup({
+        from: r.user.id,
+        to: r.storageCleanup.userId,
       }),
     },
     session: {
@@ -152,6 +158,12 @@ export const relations = defineRelations(
       deck: r.one.deck({
         from: r.command.deckId,
         to: r.deck.id,
+      }),
+    },
+    storageCleanup: {
+      user: r.one.user({
+        from: r.storageCleanup.userId,
+        to: r.user.id,
       }),
     },
   }),

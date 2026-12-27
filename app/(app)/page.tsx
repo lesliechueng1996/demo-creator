@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { listUserDecks } from '@/domain/decks';
 import { listUserFolders } from '@/domain/folders';
 import { findFolder } from '@/domain/folders/tree';
 import { getSession } from '@/lib/auth/session';
@@ -36,5 +37,14 @@ async function LibraryGate({
     redirect('/');
   }
 
-  return <LibraryApp folders={folders} currentFolderId={folderId ?? null} />;
+  const currentFolderId = folderId ?? null;
+  const decks = await listUserDecks(session.user.id, currentFolderId);
+
+  return (
+    <LibraryApp
+      folders={folders}
+      decks={decks}
+      currentFolderId={currentFolderId}
+    />
+  );
 }
