@@ -22,6 +22,13 @@ export type ObjectHead = {
   lastModified: Date;
 };
 
+export type StoredObjectStream = {
+  key: string;
+  body: ReadableStream<Uint8Array>;
+  contentType: string;
+  byteSize: number;
+};
+
 let client: S3Client | undefined;
 
 function requireS3Config() {
@@ -121,6 +128,25 @@ export async function getObject(key: string): Promise<StoredObject> {
     return {
       key: objectKey,
       body,
+      contentType: stat.type,
+      byteSize: stat.size,
+    };
+  } catch (error) {
+    throw new Error(`Failed to get object "${objectKey}".`, { cause: error });
+  }
+}
+
+export async function getObjectStream(
+  key: string,
+): Promise<StoredObjectStream> {
+  const objectKey = requireObjectKey(key);
+  const file = getClient().file(objectKey);
+
+  try {
+    const stat = await file.stat();
+    return {
+      key: objectKey,
+      body: file.stream(),
       contentType: stat.type,
       byteSize: stat.size,
     };
