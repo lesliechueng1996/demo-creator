@@ -83,9 +83,9 @@ Expected failures, such as an empty name, a cyclic move, or a non-empty folder, 
 
 ### Libraries
 
-Do not add React Query, SWR, tRPC, or Zod in this story. Page data comes from Server Components. Client polling, when a later story needs it, can use `fetch` against the one job Route Handler.
+Do not add React Query, SWR, or tRPC in this story. Page data comes from Server Components. Client polling, when a later story needs it, can use `fetch` against the one job Route Handler.
 
-Keep Better Auth, Drizzle, and the existing domain parsers. The chat story may add the AI SDK for streaming. That dependency does not belong here.
+Keep Better Auth and Drizzle. Action signatures keep concrete types. Domain validates those inputs at runtime with Zod schemas in `domain/folders/`. The chat story may add the AI SDK for streaming. That dependency does not belong here.
 
 ### Directory layout
 
@@ -94,6 +94,9 @@ app/
   (app)/
     layout.tsx
     page.tsx                         # library Server Component
+    _actions/
+      result.ts                      # ActionResult
+      folders.ts                     # 'use server'
     _components/                     # library UI only
     decks/[deckId]/
       page.tsx                       # editor Server Component
@@ -111,7 +114,6 @@ app/
 domain/
   folders/
     index.ts                         # server-only reads and writes
-    actions.ts                       # 'use server'
     tree.ts
     types.ts
   decks/
@@ -134,8 +136,10 @@ lib/
 Rules:
 
 - Page-only UI stays in that route's `_components/`.
-- `domain/<name>/index.ts` is `server-only`. Client Components import `actions.ts`, `types.ts`, and pure helpers such as `tree.ts`.
-- A later story adds its `domain/` folder when that feature lands. This story creates `domain/folders/actions.ts` and does not scaffold empty deck, job, or chat folders.
+- Server Actions live in `_actions/`, using the same placement as `_components/`: keep them next to the route that uses them, and lift shared actions to the nearest common ancestor. Folder actions stay in `app/(app)/_actions/` because only the library uses them. Deck actions used by both the library and the editor also lift to `app/(app)/_actions/`. Slide actions used only by the editor go in `app/(app)/decks/[deckId]/_actions/`.
+- `result.ts` and `run.ts` follow the same sharing rule.
+- `domain/<name>/index.ts` is `server-only`. Client Components import actions from `_actions/`, and import `types.ts` and pure helpers such as `tree.ts` from `domain/`.
+- A later story adds its `domain/` folder and `_actions` file when that feature lands. This story creates `app/(app)/_actions/folders.ts` and does not scaffold empty deck, job, or chat folders.
 - `lib/http/` remains for Route Handlers. Actions do not import `withApiHandler`.
 - Remove `app/api/folders/` and `app/(app)/_components/folder-api.ts` when folder actions land.
 
@@ -143,7 +147,7 @@ Rules:
 
 1. Write this plan into the story file.
 2. Add `requireSession()` and the shared `ActionResult` type.
-3. Add folder Server Actions and switch the library dialogs to them.
+3. Add folder Server Actions in `app/(app)/_actions/folders.ts` and switch the library dialogs to them.
 4. Keep the library page reading folders in the Server Component.
 5. Delete the folder Route Handlers and the client `fetch` helper.
 6. Leave deck, editor, job, chat, upload, and export routes to their own stories. Those stories follow this plan.
@@ -154,7 +158,7 @@ Rules:
 | --- | --- |
 | App-wide split, directories, auth, libraries | Recorded in this plan |
 | Library still loads folders | Server Component calls `listUserFolders` |
-| Folder writes | `domain/folders/actions.ts` |
+| Folder writes | `app/(app)/_actions/folders.ts` |
 | Session and ownership | `requireSession()` and `requireOwnedFolder` |
 | Refresh keeps the open folder | Action calls `refresh()`; URL stays `/?folder=<id>` |
 | Folder APIs removed | Delete `app/api/folders/` |

@@ -1,13 +1,13 @@
 ---
-description: 页面组件、共享组件、Liquid Glass 和 shadcn 的放置位置。
+description: Where page components, shared components, Liquid Glass, and shadcn files belong.
 globs: app/**/*.tsx,components/**/*.tsx
 alwaysApply: false
 ---
 
-# 组件放置
+# Component placement
 
-- 只给一个页面用的组件，放在该页面的 `_components/`，例如 `app/login/_components/login-form.tsx`。
-- 被两个地方用到，提到它们最近的公共祖先的 `_components/`。根布局共用的 `FlashToast` 因此在 `app/_components/`。
-- 只有全局通用组件和第三方组件才放进根目录的 `components/`。
-- Liquid Glass 只放 `components/liquid-glass/`，原样安装，不改文件，并从各自文件导入。
-- shadcn 组件只放 `components/ui/`。
+- Components used by only one page go in that page's `_components/`, for example `app/login/_components/login-form.tsx`.
+- If two places use a component, lift it to the `_components/` of their nearest common ancestor. `FlashToast` is shared by the root layout, so it lives in `app/_components/`.
+- Only globally generic components and third-party components go in the root `components/` directory.
+- Put Liquid Glass only in `components/liquid-glass/`, install the files as-is, do not edit them, and import from each file.
+- Put shadcn components only in `components/ui/`.

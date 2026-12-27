@@ -5,6 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useMemo, useState } from 'react';
 import {
+  createFolderAction,
+  deleteFolderAction,
+  moveFolderAction,
+  renameFolderAction,
+} from '@/app/(app)/_actions/folders';
+import type { ActionResult } from '@/app/(app)/_actions/result';
+import {
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -50,7 +57,6 @@ import {
   folderHref,
 } from '@/domain/folders/tree';
 import type { FolderDto } from '@/domain/folders/types';
-import { folderRequest } from './folder-api';
 import {
   FolderDeleteDialog,
   FolderMoveDialog,
@@ -95,19 +101,22 @@ export function LibraryApp({ folders, currentFolderId }: LibraryAppProps) {
     setPending(false);
   }
 
-  async function runAction(action: () => Promise<void>) {
+  async function runAction(action: () => Promise<ActionResult<unknown>>) {
     setPending(true);
     setError(null);
 
     try {
-      await action();
+      const result = await action();
+      if (!result.ok) {
+        setPending(false);
+        setError(result.error);
+        return;
+      }
+
       closeDialog();
-      router.refresh();
-    } catch (caught) {
+    } catch {
       setPending(false);
-      setError(
-        caught instanceof Error ? caught.message : '操作失败，请稍后重试。',
-      );
+      setError('操作失败，请稍后重试。');
     }
   }
 
@@ -274,15 +283,12 @@ export function LibraryApp({ folders, currentFolderId }: LibraryAppProps) {
           }
         }}
         onSubmit={(name) => {
-          void runAction(async () => {
-            await folderRequest('/api/folders', {
-              method: 'POST',
-              body: JSON.stringify({
-                name,
-                parentId: currentFolderId,
-              }),
-            });
-          });
+          void runAction(() =>
+            createFolderAction({
+              name,
+              parentId: currentFolderId,
+            }),
+          );
         }}
       />
 
@@ -305,12 +311,7 @@ export function LibraryApp({ folders, currentFolderId }: LibraryAppProps) {
           }
 
           const folderId = dialog.folder.id;
-          void runAction(async () => {
-            await folderRequest(`/api/folders/${folderId}`, {
-              method: 'PATCH',
-              body: JSON.stringify({ name }),
-            });
-          });
+          void runAction(() => renameFolderAction(folderId, name));
         }}
       />
 
@@ -331,12 +332,7 @@ export function LibraryApp({ folders, currentFolderId }: LibraryAppProps) {
           }
 
           const folderId = dialog.folder.id;
-          void runAction(async () => {
-            await folderRequest(`/api/folders/${folderId}`, {
-              method: 'PATCH',
-              body: JSON.stringify({ parentId }),
-            });
-          });
+          void runAction(() => moveFolderAction(folderId, parentId));
         }}
       />
 
@@ -357,13 +353,11 @@ export function LibraryApp({ folders, currentFolderId }: LibraryAppProps) {
 
           const folder = dialog.folder;
           void runAction(async () => {
-            await folderRequest(`/api/folders/${folder.id}`, {
-              method: 'DELETE',
-            });
-
-            if (currentFolderId === folder.id) {
+            const result = await deleteFolderAction(folder.id);
+            if (result.ok && currentFolderId === folder.id) {
               router.push(folderHref(folder.parentId));
             }
+            return result;
           });
         }}
       />

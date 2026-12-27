@@ -5,3 +5,13 @@ export type FolderDto = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type CreateFolderInput = {
+  name: string;
+  parentId?: string | null;
+};
+
+export type UpdateFolderInput = {
+  name?: string;
+  parentId?: string | null;
+};

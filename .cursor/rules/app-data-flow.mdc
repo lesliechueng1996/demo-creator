@@ -1,0 +1,48 @@
+---
+description: Pages read with Server Components, UI writes use Server Actions, and Route Handlers stay only when a real HTTP response is required.
+globs: app/**/*.{ts,tsx},domain/**/*.ts,lib/**/*.ts
+alwaysApply: false
+---
+
+# App data flow
+
+Split reads, writes, and HTTP entry points as follows. Do not add Route Handlers for ordinary page reads or UI writes.
+
+| Use | Approach |
+| --- | --- |
+| Signed-in page first paint | Server Component calls `domain/` directly |
+| This app's UI mutates data | Server Action |
+| Caller needs a real HTTP response | Route Handler |
+
+Keep Route Handlers only for: `/api/auth/*`, `GET /api/assets/[assetId]`, chat streams, job polling, template uploads, and export downloads. Do not add `/api` routes for folder or deck CRUD.
+
+## Directories
+
+- Pages and page UI: `app/(app)/...` and that route's `_components/`
+- Put Server Actions in `_actions/`, with the same colocation rule as `_components/`: if only one route uses them, keep them in that route directory; if several routes share them, lift them to the nearest common ancestor. Folder actions live in `app/(app)/_actions/folders.ts`; slide actions used only by the editor go in `app/(app)/decks/[deckId]/_actions/`
+- Place `result.ts` and `run.ts` by the same sharing scope. Folder actions currently belong to the library route, so those helpers live in `app/(app)/_actions/`
+- Business reads and writes: `domain/<name>/index.ts`, keep `server-only`, and do not add `'use server'`
+- Client-safe imports: `domain/<name>/types.ts` and pure helpers such as `tree.ts`
+- Route Handler helpers: `lib/http/`. Actions do not go through `withApiHandler`
+
+Add matching `domain/` and `_actions` files when a feature lands. Do not pre-create empty directories.
+
+## Action
+
+A `'use server'` file exports only async actions. Each action checks the session and ownership itself, then calls `domain/`.
+
+- Page: `getSession()`, redirect to `/login` when signed out
+- Action: `requireSession()`, return `{ ok: false, error }` when signed out
+- Route Handler: `requireApiSession(request)`, return `401` when signed out
+
+After success, call `refresh()` in the action. The client should not follow with `router.refresh()` unless it also needs to navigate. Do not use Server Actions for polling or streaming.
+
+```ts
+// ❌ BAD
+await fetch('/api/folders', { method: 'POST', body: JSON.stringify({ name }) });
+
+// ✅ GOOD
+await createFolderAction({ name, parentId });
+```
+
+Keep concrete types on action signatures. Validate inputs at runtime with Zod schemas in `domain/`. Do not add React Query, SWR, or tRPC for these reads and writes.

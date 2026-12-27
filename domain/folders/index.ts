@@ -5,9 +5,14 @@ import { requireOwnedFolder } from '@/lib/access';
 import { db } from '@/lib/db';
 import { deck, folder } from '@/lib/db/schema';
 import { BadRequestException, ConflictException } from '@/lib/http/errors';
-import type { FolderDto } from './types';
+import {
+  createFolderInputSchema,
+  folderIdSchema,
+  parseWithSchema,
+  updateFolderInputSchema,
+} from './schema';
+import type { CreateFolderInput, FolderDto, UpdateFolderInput } from './types';
 
-const FOLDER_NAME_MAX_LENGTH = 80;
 const FOLDER_NOT_EMPTY_MESSAGE = '请先移走或删除其中的文件夹和演示文稿。';
 const FOLDER_CYCLE_MESSAGE = '不能把文件夹移动到自身或其子文件夹中。';
 
@@ -19,37 +24,6 @@ function toFolderDto(row: typeof folder.$inferSelect): FolderDto {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
-}
-
-export function parseFolderName(value: unknown) {
-  if (typeof value !== 'string') {
-    throw new BadRequestException('请输入文件夹名称。');
-  }
-
-  const name = value.trim();
-  if (!name) {
-    throw new BadRequestException('请输入文件夹名称。');
-  }
-
-  if (name.length > FOLDER_NAME_MAX_LENGTH) {
-    throw new BadRequestException(
-      `文件夹名称不能超过 ${FOLDER_NAME_MAX_LENGTH} 个字符。`,
-    );
-  }
-
-  return name;
-}
-
-export function parseParentId(value: unknown) {
-  if (value === undefined || value === null || value === '') {
-    return null;
-  }
-
-  if (typeof value !== 'string') {
-    throw new BadRequestException('目标文件夹无效。');
-  }
-
-  return value;
 }
 
 async function requireOwnedParent(userId: string, parentId: string | null) {
@@ -105,19 +79,18 @@ export async function listUserFolders(userId: string) {
 
 export async function createUserFolder(
   userId: string,
-  input: { name: unknown; parentId: unknown },
+  input: CreateFolderInput,
 ) {
-  const name = parseFolderName(input.name);
-  const parentId = parseParentId(input.parentId);
-  await requireOwnedParent(userId, parentId);
+  const parsed = parseWithSchema(createFolderInputSchema, input);
+  await requireOwnedParent(userId, parsed.parentId);
 
   const [row] = await db
     .insert(folder)
     .values({
       id: crypto.randomUUID(),
       userId,
-      parentId,
-      name,
+      parentId: parsed.parentId,
+      name: parsed.name,
     })
     .returning();
 
@@ -127,22 +100,17 @@ export async function createUserFolder(
 export async function updateUserFolder(
   userId: string,
   folderId: string,
-  input: { name?: unknown; parentId?: unknown },
+  input: UpdateFolderInput,
 ) {
-  const current = await requireOwnedFolder(userId, folderId);
-  const nextName =
-    input.name === undefined ? current.name : parseFolderName(input.name);
+  const ownedFolderId = parseWithSchema(folderIdSchema, folderId);
+  const parsed = parseWithSchema(updateFolderInputSchema, input);
+  const current = await requireOwnedFolder(userId, ownedFolderId);
+  const nextName = parsed.name ?? current.name;
   const nextParentId =
-    input.parentId === undefined
-      ? current.parentId
-      : parseParentId(input.parentId);
-
-  if (input.name === undefined && input.parentId === undefined) {
-    throw new BadRequestException('请提供要更新的文件夹信息。');
-  }
+    parsed.parentId === undefined ? current.parentId : parsed.parentId;
 
   if (nextParentId !== current.parentId) {
-    await assertCanMove(userId, folderId, nextParentId);
+    await assertCanMove(userId, ownedFolderId, nextParentId);
   }
 
   const [row] = await db
@@ -151,25 +119,26 @@ export async function updateUserFolder(
       name: nextName,
       parentId: nextParentId,
     })
-    .where(and(eq(folder.id, folderId), eq(folder.userId, userId)))
+    .where(and(eq(folder.id, ownedFolderId), eq(folder.userId, userId)))
     .returning();
 
   return toFolderDto(row);
 }
 
 export async function deleteUserFolder(userId: string, folderId: string) {
-  await requireOwnedFolder(userId, folderId);
+  const ownedFolderId = parseWithSchema(folderIdSchema, folderId);
+  await requireOwnedFolder(userId, ownedFolderId);
 
   const [child] = await db
     .select({ id: folder.id })
     .from(folder)
-    .where(and(eq(folder.userId, userId), eq(folder.parentId, folderId)))
+    .where(and(eq(folder.userId, userId), eq(folder.parentId, ownedFolderId)))
     .limit(1);
 
   const [childDeck] = await db
     .select({ id: deck.id })
     .from(deck)
-    .where(and(eq(deck.userId, userId), eq(deck.folderId, folderId)))
+    .where(and(eq(deck.userId, userId), eq(deck.folderId, ownedFolderId)))
     .limit(1);
 
   if (child || childDeck) {
@@ -178,5 +147,5 @@ export async function deleteUserFolder(userId: string, folderId: string) {
 
   await db
     .delete(folder)
-    .where(and(eq(folder.id, folderId), eq(folder.userId, userId)));
+    .where(and(eq(folder.id, ownedFolderId), eq(folder.userId, userId)));
 }

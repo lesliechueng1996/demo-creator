@@ -6,9 +6,9 @@ alwaysApply: false
 
 # Domain directory
 
-`domain/` holds product business logic: validation, ownership, CRUD, DTOs, and tree helpers that do not touch the database. Group by business object, for example `domain/folders/`. Decks will go in `domain/decks/`.
+`domain/` holds product business logic: Zod validation, ownership, CRUD, DTOs, and tree helpers that do not touch the database. Group by business object, for example `domain/folders/`. Decks will go in `domain/decks/`.
 
-- Put server reads and writes in `index.ts` and add `import 'server-only'`. Pages and Route Handlers import from `@/domain/folders`.
+- Put server reads and writes in `index.ts` and add `import 'server-only'`. Pages, Server Actions, and remaining Route Handlers import from `@/domain/folders`.
 - Keep client-safe helpers and types in separate files, such as `tree.ts` and `types.ts`. Client components import from `@/domain/folders/tree` and `@/domain/folders/types`.
 - `domain` may import from `lib`. `lib` must not import from `domain`.
 - `lib/` is only for infrastructure: `db`, `auth`, `storage`, `http`, `config`, `logger`, and `utils`.

@@ -8,3 +8,7 @@ export async function getSession() {
     headers: await headers(),
   });
 }
+
+export async function requireSession() {
+  return getSession();
+}
