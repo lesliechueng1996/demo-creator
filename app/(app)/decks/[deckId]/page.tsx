@@ -1,28 +1,42 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { Button } from '@/components/ui/button';
-import { getOwnedDeck } from '@/domain/decks';
-import { folderHref } from '@/domain/folders/tree';
+import { getOwnedDeckEditor } from '@/domain/decks';
+import {
+  deckHref,
+  parseEditorSearchParams,
+  resolveEditorSlideId,
+} from '@/domain/decks/keys';
 import { getSession } from '@/lib/auth/session';
 import { NotFoundException } from '@/lib/http/errors';
+import { EditorApp } from './_components/editor-app';
+import { EditorSkeleton } from './_components/editor-skeleton';
+
+type EditorSearchParams = {
+  slide?: string | string[];
+  menu?: string | string[];
+  panel?: string | string[];
+};
 
 export default function DeckEditorPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ deckId: string }>;
+  searchParams: Promise<EditorSearchParams>;
 }) {
   return (
-    <Suspense fallback={<DeckEditorFallback />}>
-      <DeckEditorGate params={params} />
+    <Suspense fallback={<EditorSkeleton />}>
+      <DeckEditorGate params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function DeckEditorGate({
   params,
+  searchParams,
 }: {
   params: Promise<{ deckId: string }>;
+  searchParams: Promise<EditorSearchParams>;
 }) {
   const session = await getSession();
   if (!session) {
@@ -30,29 +44,34 @@ async function DeckEditorGate({
   }
 
   const { deckId } = await params;
+  const editorSearch = parseEditorSearchParams(await searchParams);
 
   try {
-    const deck = await getOwnedDeck(session.user.id, deckId);
+    const editor = await getOwnedDeckEditor(session.user.id, deckId);
+    const selectedSlideId = resolveEditorSlideId(
+      editor.slides,
+      editorSearch.slideId,
+    );
+
+    if (editorSearch.slideId && editorSearch.slideId !== selectedSlideId) {
+      redirect(
+        deckHref(deckId, {
+          slideId: selectedSlideId,
+          menu: editorSearch.menu,
+          panel: editorSearch.panel,
+        }),
+      );
+    }
 
     return (
-      <div className="flex h-full flex-col gap-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">演示文稿</p>
-            <h1 className="truncate text-xl font-medium">{deck.title}</h1>
-          </div>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href={folderHref(deck.folderId)} />}
-          >
-            返回资料库
-          </Button>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          编辑器将在下一步提供。你可以先返回资料库继续管理演示文稿。
-        </p>
-      </div>
+      <EditorApp
+        deck={editor.deck}
+        slides={editor.slides}
+        email={session.user.email}
+        selectedSlideId={selectedSlideId}
+        menu={editorSearch.menu}
+        panel={editorSearch.panel}
+      />
     );
   } catch (error) {
     if (error instanceof NotFoundException) {
@@ -61,12 +80,4 @@ async function DeckEditorGate({
 
     throw error;
   }
-}
-
-function DeckEditorFallback() {
-  return (
-    <div className="flex h-full flex-col gap-4 p-4 md:p-6">
-      <p className="text-sm text-muted-foreground">正在打开演示文稿…</p>
-    </div>
-  );
 }

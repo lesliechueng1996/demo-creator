@@ -17,13 +17,16 @@ import { deleteObject } from '@/lib/storage';
 import {
   createDeckInputSchema,
   deckIdSchema,
+  deckSystemPromptSchema,
   parseWithSchema,
   updateDeckInputSchema,
 } from './schema';
 import type {
   CreateDeckInput,
   DeckDto,
+  DeckEditorDto,
   DeckListItemDto,
+  EditorSlideDto,
   UpdateDeckInput,
 } from './types';
 
@@ -41,9 +44,25 @@ function toDeckDto(row: typeof deck.$inferSelect): DeckDto {
     id: row.id,
     folderId: row.folderId,
     title: row.title,
+    systemPrompt: row.systemPrompt,
+    canvasWidth: row.canvasWidth,
+    canvasHeight: row.canvasHeight,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+async function mapAssetIdsByObjectKey(userId: string, objectKeys: string[]) {
+  if (objectKeys.length === 0) {
+    return new Map<string, string>();
+  }
+
+  const assets = await db
+    .select({ id: asset.id, objectKey: asset.objectKey })
+    .from(asset)
+    .where(and(eq(asset.userId, userId), inArray(asset.objectKey, objectKeys)));
+
+  return new Map(assets.map((row) => [row.objectKey, row.id]));
 }
 
 async function requireOwnedFolderIfPresent(
@@ -203,6 +222,92 @@ export async function listUserDecks(
 export async function getOwnedDeck(userId: string, deckId: string) {
   const ownedDeckId = parseWithSchema(deckIdSchema, deckId);
   const row = await requireOwnedDeck(userId, ownedDeckId);
+  return toDeckDto(row);
+}
+
+export async function getOwnedDeckEditor(
+  userId: string,
+  deckId: string,
+): Promise<DeckEditorDto> {
+  const ownedDeckId = parseWithSchema(deckIdSchema, deckId);
+  const row = await requireOwnedDeck(userId, ownedDeckId);
+
+  const slides = await db
+    .select()
+    .from(slide)
+    .where(eq(slide.deckId, ownedDeckId))
+    .orderBy(asc(slide.order), asc(slide.createdAt));
+
+  const versionIds = slides
+    .map((item) => item.currentVersionId)
+    .filter((id): id is string => Boolean(id));
+
+  const versions =
+    versionIds.length === 0
+      ? []
+      : await db
+          .select()
+          .from(slideVersion)
+          .where(inArray(slideVersion.id, versionIds));
+
+  const versionById = new Map(versions.map((version) => [version.id, version]));
+  const objectKeys = new Set<string>();
+
+  for (const item of slides) {
+    const version = item.currentVersionId
+      ? versionById.get(item.currentVersionId)
+      : undefined;
+    const imageKey = version?.composedKey || version?.contentKey;
+    if (imageKey) {
+      objectKeys.add(imageKey);
+    }
+    if (version?.thumbnailKey) {
+      objectKeys.add(version.thumbnailKey);
+    }
+  }
+
+  const assetIdByKey = await mapAssetIdsByObjectKey(userId, [...objectKeys]);
+
+  const editorSlides: EditorSlideDto[] = slides.map((item) => {
+    const version = item.currentVersionId
+      ? versionById.get(item.currentVersionId)
+      : undefined;
+    const imageKey = version?.composedKey || version?.contentKey || null;
+    const thumbnailKey = version?.thumbnailKey ?? null;
+
+    return {
+      id: item.id,
+      order: item.order,
+      locked: item.locked,
+      hidden: item.hidden,
+      imageAssetId: imageKey ? (assetIdByKey.get(imageKey) ?? null) : null,
+      thumbnailAssetId: thumbnailKey
+        ? (assetIdByKey.get(thumbnailKey) ?? null)
+        : null,
+    };
+  });
+
+  return {
+    deck: toDeckDto(row),
+    slides: editorSlides,
+  };
+}
+
+export async function updateDeckSystemPrompt(
+  userId: string,
+  deckId: string,
+  systemPrompt: string,
+) {
+  const ownedDeckId = parseWithSchema(deckIdSchema, deckId);
+  const parsed = parseWithSchema(deckSystemPromptSchema, systemPrompt);
+  await requireOwnedDeck(userId, ownedDeckId);
+
+  const [row] = await db
+    .update(deck)
+    .set({ systemPrompt: parsed })
+    .where(and(eq(deck.id, ownedDeckId), eq(deck.userId, userId)))
+    .returning();
+
   return toDeckDto(row);
 }
 

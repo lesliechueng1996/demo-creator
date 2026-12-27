@@ -1,3 +1,9 @@
+import type {
+  EditorMenuState,
+  EditorPanelState,
+  EditorSearchState,
+} from './types';
+
 export function deckSlideObjectKeys({
   userId,
   deckId,
@@ -18,6 +24,64 @@ export function deckSlideObjectKeys({
   };
 }
 
-export function deckHref(deckId: string) {
-  return `/decks/${encodeURIComponent(deckId)}`;
+export function deckHref(
+  deckId: string,
+  state?: {
+    slideId?: string | null;
+    menu?: EditorMenuState;
+    panel?: EditorPanelState;
+  },
+) {
+  const path = `/decks/${encodeURIComponent(deckId)}`;
+  if (!state) {
+    return path;
+  }
+
+  const params = new URLSearchParams();
+  if (state.slideId) {
+    params.set('slide', state.slideId);
+  }
+  if (state.menu === 'collapsed') {
+    params.set('menu', 'collapsed');
+  }
+  if (state.panel === 'outline') {
+    params.set('panel', 'outline');
+  }
+
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
+function firstSearchValue(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export function parseEditorSearchParams(searchParams: {
+  slide?: string | string[];
+  menu?: string | string[];
+  panel?: string | string[];
+}): EditorSearchState {
+  const slideId = firstSearchValue(searchParams.slide)?.trim() || null;
+  const menu =
+    firstSearchValue(searchParams.menu) === 'collapsed'
+      ? 'collapsed'
+      : 'expanded';
+  const panel =
+    firstSearchValue(searchParams.panel) === 'outline' ? 'outline' : 'chat';
+
+  return { slideId, menu, panel };
+}
+
+export function resolveEditorSlideId(
+  slides: Array<{ id: string }>,
+  requestedSlideId: string | null,
+) {
+  if (
+    requestedSlideId &&
+    slides.some((slide) => slide.id === requestedSlideId)
+  ) {
+    return requestedSlideId;
+  }
+
+  return slides[0]?.id ?? null;
 }

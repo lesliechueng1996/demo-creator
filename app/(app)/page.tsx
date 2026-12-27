@@ -5,6 +5,10 @@ import { listUserFolders } from '@/domain/folders';
 import { findFolder } from '@/domain/folders/tree';
 import { getSession } from '@/lib/auth/session';
 import { LibraryApp } from './_components/library-app';
+import {
+  LibraryHeader,
+  LibraryHeaderFallback,
+} from './_components/library-header';
 import { LibrarySkeleton } from './_components/library-skeleton';
 
 export default function LibraryPage({
@@ -13,10 +17,26 @@ export default function LibraryPage({
   searchParams: Promise<{ folder?: string | string[] }>;
 }) {
   return (
-    <Suspense fallback={<LibrarySkeleton />}>
-      <LibraryGate searchParams={searchParams} />
-    </Suspense>
+    <div className="flex h-full min-h-0 flex-col">
+      <Suspense fallback={<LibraryHeaderFallback />}>
+        <LibraryHeaderGate />
+      </Suspense>
+      <div className="min-h-0 flex-1">
+        <Suspense fallback={<LibrarySkeleton />}>
+          <LibraryGate searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </div>
   );
+}
+
+async function LibraryHeaderGate() {
+  const session = await getSession();
+  if (!session) {
+    redirect('/login');
+  }
+
+  return <LibraryHeader email={session.user.email} />;
 }
 
 async function LibraryGate({

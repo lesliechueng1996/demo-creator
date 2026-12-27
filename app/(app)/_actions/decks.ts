@@ -29,6 +29,7 @@ export async function renameDeckAction(
   );
 
   if (result.ok) {
+    revalidatePath('/');
     revalidatePath(deckHref(deckId));
   }
 
