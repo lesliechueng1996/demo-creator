@@ -52,8 +52,27 @@ export function deckHref(
   return query ? `${path}?${query}` : path;
 }
 
+export function previewHref(deckId: string, slideId?: string | null) {
+  const path = `/decks/${encodeURIComponent(deckId)}/preview`;
+  if (!slideId) {
+    return path;
+  }
+
+  const params = new URLSearchParams();
+  params.set('slide', slideId);
+  return `${path}?${params.toString()}`;
+}
+
 function firstSearchValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
+}
+
+export function parsePreviewSearchParams(searchParams: {
+  slide?: string | string[];
+}) {
+  return {
+    slideId: firstSearchValue(searchParams.slide)?.trim() || null,
+  };
 }
 
 export function parseEditorSearchParams(searchParams: {
@@ -84,4 +103,26 @@ export function resolveEditorSlideId(
   }
 
   return slides[0]?.id ?? null;
+}
+
+export function visiblePreviewSlides<T extends { hidden: boolean }>(
+  slides: T[],
+) {
+  return slides.filter((slide) => !slide.hidden);
+}
+
+export function resolvePreviewSlideId(
+  slides: Array<{ id: string; hidden: boolean }>,
+  requestedSlideId: string | null,
+) {
+  const visibleSlides = visiblePreviewSlides(slides);
+
+  if (
+    requestedSlideId &&
+    visibleSlides.some((slide) => slide.id === requestedSlideId)
+  ) {
+    return requestedSlideId;
+  }
+
+  return visibleSlides[0]?.id ?? null;
 }

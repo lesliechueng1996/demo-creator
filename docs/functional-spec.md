@@ -140,11 +140,15 @@ Behavior:
 
 ## 11. Online preview
 
-- Preview starts from the editor and plays visible slides in order.
-- Left / right keys change slides. Esc exits.
+- Preview starts from the editor, enters browser fullscreen, and plays visible slides in order.
+- If the current slide is hidden, preview starts at the first visible slide.
+- Left / right keys change slides. A left click on the slide advances. Esc exits.
+- On-screen previous / next controls match the arrow keys.
+- The last visible slide stays until the user exits.
 - Preview uses composed images.
 - No animation and no transitions.
 - Slides still generating show a progress placeholder.
+- If every slide is hidden, preview shows an empty state and a way back to the editor.
 
 ## 12. Export
 

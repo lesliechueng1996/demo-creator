@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { renameDeckAction } from '@/app/(app)/_actions/decks';
 import { deckHref } from '@/domain/decks/keys';
 import type {
@@ -52,6 +52,12 @@ export function EditorApp({
   const selectedSlide =
     slides.find((slide) => slide.id === selectedSlideId) ?? slides[0] ?? null;
 
+  useEffect(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    }
+  }, []);
+
   function replaceEditorState(next: {
     slideId?: string | null;
     menu?: EditorMenuState;
@@ -101,9 +107,11 @@ export function EditorApp({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <EditorHeader
+        deckId={deck.id}
         folderId={deck.folderId}
         title={deck.title}
         email={email}
+        selectedSlideId={selectedSlide?.id ?? null}
         saveState={saveState}
         saveError={saveError}
         onSaveTitle={(title) =>

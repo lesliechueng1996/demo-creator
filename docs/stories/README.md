@@ -14,7 +14,7 @@ Product behavior lives in [functional-spec.md](../functional-spec.md). Architect
 | 06 | [Library decks](./06-library-decks-done.md) | P0 |
 | 07 | [Editor shell](./07-editor-shell-done.md) | P0 |
 | 08 | [Slide operations](./08-slide-operations-done.md) | P0 |
-| 09 | [Online preview](./09-online-preview.md) | P0 |
+| 09 | [Online preview](./09-online-preview-done.md) | P0 |
 | 10 | [Background jobs](./10-background-jobs.md) | P1 |
 | 11 | [Outline from a fuzzy brief](./11-outline-from-brief.md) | P1 |
 | 12 | [Outline editing](./12-outline-editing.md) | P1 |

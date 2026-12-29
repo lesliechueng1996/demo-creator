@@ -2,11 +2,13 @@
 
 import { DownloadIcon, PlayIcon, Redo2Icon, Undo2Icon } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SignOutButton } from '@/app/(app)/_components/sign-out-button';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { previewHref } from '@/domain/decks/keys';
 import { folderHref } from '@/domain/folders/tree';
 
 export type EditorSaveState = 'saved' | 'saving' | 'error';
@@ -18,25 +20,38 @@ const SAVE_STATE_LABEL: Record<EditorSaveState, string> = {
 };
 
 type EditorHeaderProps = {
+  deckId: string;
   folderId: string | null;
   title: string;
   email: string;
+  selectedSlideId: string | null;
   saveState: EditorSaveState;
   saveError: string | null;
   onSaveTitle: (title: string) => Promise<boolean>;
 };
 
 export function EditorHeader({
+  deckId,
   folderId,
   title,
   email,
+  selectedSlideId,
   saveState,
   saveError,
   onSaveTitle,
 }: EditorHeaderProps) {
+  const router = useRouter();
   const [draftTitle, setDraftTitle] = useState(title);
   const onSaveTitleRef = useRef(onSaveTitle);
   onSaveTitleRef.current = onSaveTitle;
+
+  function startPreview() {
+    if (!document.fullscreenElement) {
+      void document.documentElement.requestFullscreen().catch(() => undefined);
+    }
+
+    router.push(previewHref(deckId, selectedSlideId));
+  }
 
   useEffect(() => {
     setDraftTitle(title);
@@ -115,7 +130,12 @@ export function EditorHeader({
           <Redo2Icon data-icon="inline-start" />
           重做
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={startPreview}
+        >
           <PlayIcon data-icon="inline-start" />
           预览
         </Button>
