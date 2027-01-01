@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -7,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 /** 演示文稿状态：drafting 草稿中，ready 已就绪 */
@@ -38,6 +40,30 @@ export type SlideOutline = {
     /** 后续 research_source 行的可选 id */
     sourceId?: string;
   }>;
+};
+
+/** 后台任务类型 */
+export type JobType =
+  | 'research'
+  | 'outline'
+  | 'generate_deck'
+  | 'generate_slide'
+  | 'inpaint'
+  | 'export';
+
+/** 后台任务状态 */
+export type JobStatus =
+  | 'queued'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled';
+
+/** 后台任务载荷；本 story 只使用试运行字段，后续可扩展 */
+export type JobPayload = {
+  stub?: boolean;
+  failAt?: number;
+  slideId?: string;
 };
 
 /** 撤销命令类型 */
@@ -370,6 +396,49 @@ export const command = pgTable(
   (table) => [
     unique('command_deckId_seq_uidx').on(table.deckId, table.seq),
     index('command_deckId_seq_idx').on(table.deckId, table.seq),
+  ],
+);
+
+/** 演示文稿后台任务；进度用 progress_current / progress_total 表示 */
+export const job = pgTable(
+  'job',
+  {
+    /** 任务主键 */
+    id: text('id').primaryKey(),
+    /** 所属演示文稿 id，由应用层校验，数据库不加外键 */
+    deckId: text('deck_id').notNull(),
+    /** 任务类型 */
+    type: text('type').$type<JobType>().notNull(),
+    /** 任务状态 */
+    status: text('status').$type<JobStatus>().notNull(),
+    /** 已完成步数 */
+    progressCurrent: integer('progress_current').default(0).notNull(),
+    /** 总步数；为 0 时顶栏可不显示分数 */
+    progressTotal: integer('progress_total').default(0).notNull(),
+    /** 失败时的错误信息 */
+    error: text('error'),
+    /** 任务载荷 */
+    payload: jsonb('payload').$type<JobPayload>().default({}).notNull(),
+    /** 创建时间 */
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    /** 最近更新时间 */
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+    /** 开始执行时间 */
+    startedAt: timestamp('started_at'),
+    /** 结束时间 */
+    finishedAt: timestamp('finished_at'),
+  },
+  (table) => [
+    index('job_deckId_createdAt_idx').on(table.deckId, table.createdAt),
+    index('job_status_createdAt_idx').on(table.status, table.createdAt),
+    uniqueIndex('job_deck_mutating_inflight_uidx')
+      .on(table.deckId)
+      .where(
+        sql`${table.status} in ('queued', 'running') and ${table.type} in ('outline', 'generate_deck', 'generate_slide', 'inpaint')`,
+      ),
   ],
 );
 

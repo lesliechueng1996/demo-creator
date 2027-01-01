@@ -6,6 +6,7 @@ import {
   parseEditorSearchParams,
   resolveEditorSlideId,
 } from '@/domain/decks/keys';
+import { getCurrentDeckJob } from '@/domain/jobs';
 import { getSession } from '@/lib/auth/session';
 import { NotFoundException } from '@/lib/http/errors';
 import { EditorApp } from './_components/editor-app';
@@ -48,6 +49,7 @@ async function DeckEditorGate({
 
   try {
     const editor = await getOwnedDeckEditor(session.user.id, deckId);
+    const currentJob = await getCurrentDeckJob(session.user.id, deckId);
     const selectedSlideId = resolveEditorSlideId(
       editor.slides,
       editorSearch.slideId,
@@ -71,6 +73,7 @@ async function DeckEditorGate({
         selectedSlideId={selectedSlideId}
         menu={editorSearch.menu}
         panel={editorSearch.panel}
+        initialJob={currentJob}
       />
     );
   } catch (error) {

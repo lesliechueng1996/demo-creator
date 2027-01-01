@@ -5,6 +5,7 @@ import {
   command,
   deck,
   folder,
+  job,
   slide,
   slideVersion,
   storageCleanup,
@@ -25,6 +26,7 @@ export const relations = defineRelations(
     slideVersion,
     asset,
     command,
+    job,
     storageCleanup,
   },
   (r) => ({
@@ -107,6 +109,10 @@ export const relations = defineRelations(
         from: r.deck.id,
         to: r.command.deckId,
       }),
+      jobs: r.many.job({
+        from: r.deck.id,
+        to: r.job.deckId,
+      }),
     },
     slide: {
       deck: r.one.deck({
@@ -157,6 +163,12 @@ export const relations = defineRelations(
     command: {
       deck: r.one.deck({
         from: r.command.deckId,
+        to: r.deck.id,
+      }),
+    },
+    job: {
+      deck: r.one.deck({
+        from: r.job.deckId,
         to: r.deck.id,
       }),
     },

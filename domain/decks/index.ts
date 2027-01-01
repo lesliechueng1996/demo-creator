@@ -11,6 +11,7 @@ import {
   asset,
   command,
   deck,
+  job,
   type SlideOutline,
   slide,
   slideVersion,
@@ -493,6 +494,7 @@ export async function deleteUserDeck(userId: string, deckId: string) {
   const objectKeys = collectObjectKeys(assets, versions);
 
   await db.transaction(async (tx) => {
+    await tx.delete(job).where(eq(job.deckId, ownedDeckId));
     await tx.delete(command).where(eq(command.deckId, ownedDeckId));
     await tx
       .delete(asset)

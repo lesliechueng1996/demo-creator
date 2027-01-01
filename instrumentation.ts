@@ -8,6 +8,7 @@ export async function register() {
   }
 
   const { ensureSeedUser } = await import('./lib/auth/ensure-user');
+  const { startJobWorker } = await import('./domain/jobs/host');
   const { createLogger } = await import('./lib/logger');
   const log = createLogger('instrumentation');
 
@@ -17,4 +18,6 @@ export async function register() {
     log.error({ err: error }, 'failed to ensure seed user');
     throw error;
   }
+
+  startJobWorker();
 }

@@ -5,11 +5,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SignOutButton } from '@/app/(app)/_components/sign-out-button';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { previewHref } from '@/domain/decks/keys';
 import { folderHref } from '@/domain/folders/tree';
+import {
+  formatJobProgress,
+  isActiveJobStatus,
+  type JobDto,
+} from '@/domain/jobs/types';
 
 export type EditorSaveState = 'saved' | 'saving' | 'error';
 
@@ -27,7 +33,13 @@ type EditorHeaderProps = {
   selectedSlideId: string | null;
   saveState: EditorSaveState;
   saveError: string | null;
+  job: JobDto | null;
+  jobError: string | null;
+  jobPending: boolean;
   onSaveTitle: (title: string) => Promise<boolean>;
+  onStartStubJob: (failAt?: number) => Promise<void>;
+  onCancelJob: () => Promise<void>;
+  onRetryJob: () => Promise<void>;
 };
 
 export function EditorHeader({
@@ -38,12 +50,19 @@ export function EditorHeader({
   selectedSlideId,
   saveState,
   saveError,
+  job,
+  jobError,
+  jobPending,
   onSaveTitle,
+  onStartStubJob,
+  onCancelJob,
+  onRetryJob,
 }: EditorHeaderProps) {
   const router = useRouter();
   const [draftTitle, setDraftTitle] = useState(title);
   const onSaveTitleRef = useRef(onSaveTitle);
   onSaveTitleRef.current = onSaveTitle;
+  const jobActive = job ? isActiveJobStatus(job.status) : false;
 
   function startPreview() {
     if (!document.fullscreenElement) {
@@ -121,7 +140,69 @@ export function EditorHeader({
           {saveError ?? SAVE_STATE_LABEL[saveState]}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {job ? (
+            <Badge
+              variant={job.status === 'failed' ? 'destructive' : 'secondary'}
+            >
+              {formatJobProgress(job)}
+            </Badge>
+          ) : null}
+          {jobError ? (
+            <p className="max-w-xs truncate text-sm text-destructive">
+              {jobError}
+            </p>
+          ) : null}
+          {jobActive ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={jobPending}
+              onClick={() => {
+                void onCancelJob();
+              }}
+            >
+              取消
+            </Button>
+          ) : null}
+          {job?.status === 'failed' ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={jobPending}
+              onClick={() => {
+                void onRetryJob();
+              }}
+            >
+              重试
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={jobPending}
+            onClick={() => {
+              void onStartStubJob();
+            }}
+          >
+            试运行
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={jobPending}
+            onClick={() => {
+              void onStartStubJob(5);
+            }}
+          >
+            模拟失败
+          </Button>
+        </div>
         <Button type="button" variant="outline" size="sm" disabled>
           <Undo2Icon data-icon="inline-start" />
           撤销
